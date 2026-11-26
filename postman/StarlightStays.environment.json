@@ -1,0 +1,97 @@
+{
+  "id": "e5b8d0d4-7f61-4fa3-9f81-5f33ad1c1234",
+  "name": "Starlight Stays - Environment",
+  "values": [
+    {
+      "key": "gatewayUrl",
+      "value": "http://localhost:8085",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "eurekaUrl",
+      "value": "http://localhost:8761",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "captchaId",
+      "value": "",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "captchaAnswer",
+      "value": "",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "tempToken",
+      "value": "",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "otpCode",
+      "value": "123456",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "accessToken",
+      "value": "",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "refreshToken",
+      "value": "",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "adminToken",
+      "value": "",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "userToken",
+      "value": "",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "managerToken",
+      "value": "",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "propertyId",
+      "value": "1",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "roomId",
+      "value": "1",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "bookingId",
+      "value": "1",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "bookingRef",
+      "value": "",
+      "type": "default",
+      "enabled": true
+    }
+  ],
+  "_postman_variable_scope": "environment"
+}

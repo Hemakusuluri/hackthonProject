@@ -1,0 +1,130 @@
+{
+  "id": "ps004-starlight-environment",
+  "name": "Starlight Stays - Testing Environment (PS004)",
+  "values": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8085",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "eurekaUrl",
+      "value": "http://localhost:8761",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "accessToken",
+      "value": "",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "adminToken",
+      "value": "",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "managerToken",
+      "value": "",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "tempToken",
+      "value": "",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "captchaId",
+      "value": "",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "captchaAnswer",
+      "value": "10",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "bookingId",
+      "value": "",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "bookingReference",
+      "value": "",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "refreshToken",
+      "value": "",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "roomId",
+      "value": "1",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "propertyId",
+      "value": "1",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "adminEmail",
+      "value": "admin@starlight.com",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "adminPassword",
+      "value": "Admin@123456",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "managerEmail",
+      "value": "manager.mumbai@starlight.com",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "managerPassword",
+      "value": "Manager@123456",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "userEmail",
+      "value": "john@example.com",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "userPassword",
+      "value": "User@123456",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "devOtp",
+      "value": "123456",
+      "type": "default",
+      "enabled": true
+    }
+  ],
+  "_postman_variable_scope": "environment",
+  "info": {
+    "description": "Starlight Stays PS004 Testing Environment. Services running:\n- API Gateway: http://localhost:8085\n- User Service: http://localhost:8081 (direct)\n- Room Service: http://localhost:8082 (direct)\n- Booking Service: http://localhost:8083 (direct)\n- Eureka: http://localhost:8761\n\nDev OTP bypass: 123456 (always accepted)\nDatabase: PostgreSQL on port 5433"
+  }
+}

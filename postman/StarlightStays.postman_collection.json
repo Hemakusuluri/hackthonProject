@@ -1,0 +1,502 @@
+{
+  "info": {
+    "name": "Starlight Stays & Resorts - Microservices API",
+    "description": "Complete Postman collection for PS004: Multi-Property Hospitality Reservation & Management System.\nBase URL is API Gateway (http://localhost:8080).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 - Authentication & 2FA",
+      "item": [
+        {
+          "name": "1. GET Captcha",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Captcha has captchaId and question', function () {",
+                  "    pm.expect(jsonData.captchaId).to.not.be.empty;",
+                  "    pm.expect(jsonData.question).to.not.be.empty;",
+                  "    pm.environment.set('captchaId', jsonData.captchaId);",
+                  "    var parts = jsonData.question.replace('What is ', '').replace('?', '').split(' + ');",
+                  "    var ans = parseInt(parts[0]) + parseInt(parts[1]);",
+                  "    pm.environment.set('captchaAnswer', ans.toString());",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/auth/captcha"
+          }
+        },
+        {
+          "name": "2. Register New User",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "// Auto-fetch a fresh captcha and solve it before registering",
+                  "const base = pm.environment.get('baseUrl') || 'http://localhost:8085';",
+                  "pm.sendRequest({",
+                  "    url: base + '/auth/captcha',",
+                  "    method: 'GET'",
+                  "}, function (err, res) {",
+                  "    if (err) {",
+                  "        console.error('Failed to fetch captcha:', err);",
+                  "        return;",
+                  "    }",
+                  "    const body = res.json();",
+                  "    pm.environment.set('captchaId', body.captchaId);",
+                  "    const match = body.question.match(/What is (\\d+) \\+ (\\d+)\\?/);",
+                  "    if (match) {",
+                  "        const answer = parseInt(match[1]) + parseInt(match[2]);",
+                  "        pm.environment.set('captchaAnswer', String(answer));",
+                  "        console.log('Captcha solved:', body.question, '->', answer);",
+                  "    }",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"{{fullName}}\",\n  \"email\": \"{{email}}\",\n  \"phone\": \"{{phone}}\",\n  \"password\": \"{{password}}\",\n  \"captchaId\": \"{{captchaId}}\",\n  \"captchaAnswer\": \"{{captchaAnswer}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{gatewayUrl}}/auth/register"
+          }
+        },
+        {
+          "name": "3. Login (Step 1 - 2FA)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Returns tempToken for 2FA', function () {",
+                  "    pm.expect(jsonData.tempToken).to.not.be.empty;",
+                  "    pm.environment.set('tempToken', jsonData.tempToken);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@starlight.com\",\n  \"password\": \"Admin@123456\",\n  \"captchaId\": \"{{captchaId}}\",\n  \"captchaAnswer\": \"{{captchaAnswer}}\"\n}"
+            },
+            "url": "{{gatewayUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "4. Verify OTP (Step 2 - 2FA)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Returns accessToken and refreshToken', function () {",
+                  "    pm.expect(jsonData.accessToken).to.not.be.empty;",
+                  "    pm.expect(jsonData.refreshToken).to.not.be.empty;",
+                  "    pm.environment.set('adminToken', jsonData.accessToken);",
+                  "    pm.environment.set('accessToken', jsonData.accessToken);",
+                  "    pm.environment.set('refreshToken', jsonData.refreshToken);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tempToken\": \"{{tempToken}}\",\n  \"otp\": \"{{otpCode}}\"\n}"
+            },
+            "url": "{{gatewayUrl}}/auth/verify-otp"
+          }
+        },
+        {
+          "name": "5. Refresh Access Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Returns new token', function () {",
+                  "    pm.expect(jsonData.accessToken).to.not.be.empty;",
+                  "    pm.environment.set('accessToken', jsonData.accessToken);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
+            },
+            "url": "{{gatewayUrl}}/auth/refresh"
+          }
+        },
+        {
+          "name": "6. Forgot Password",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@starlight.com\"\n}"
+            },
+            "url": "{{gatewayUrl}}/auth/forgot-password"
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - User Management",
+      "item": [
+        {
+          "name": "1. GET /users/me",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": "{{gatewayUrl}}/users/me"
+          }
+        },
+        {
+          "name": "2. GET /users (ADMIN)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": "{{gatewayUrl}}/users"
+          }
+        },
+        {
+          "name": "3. POST /users/managers (ADMIN)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Goa Property Manager\",\n  \"email\": \"manager.goa@starlight.com\",\n  \"phone\": \"+919876543299\",\n  \"password\": \"Manager@123456\",\n  \"propertyId\": 2\n}"
+            },
+            "url": "{{gatewayUrl}}/users/managers"
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - Properties & Rooms",
+      "item": [
+        {
+          "name": "1. GET All Properties (Public)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/properties"
+          }
+        },
+        {
+          "name": "2. GET Rooms with Filters",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/rooms?propertyId=1&status=ACTIVE",
+              "host": ["{{gatewayUrl}}"],
+              "path": ["rooms"],
+              "query": [
+                { "key": "propertyId", "value": "1" },
+                { "key": "status", "value": "ACTIVE" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "3. GET Room by ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/rooms/{{roomId}}"
+          }
+        },
+        {
+          "name": "4. GET Room Dynamic Price",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/rooms/{{roomId}}/price?checkIn=2026-12-24&checkOut=2026-12-28",
+              "host": ["{{gatewayUrl}}"],
+              "path": ["rooms", "{{roomId}}", "price"],
+              "query": [
+                { "key": "checkIn", "value": "2026-12-24" },
+                { "key": "checkOut", "value": "2026-12-28" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "5. GET Seasonal Pricing Rules",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/seasonal-pricing?propertyId=1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 - Load Balancing Demo",
+      "item": [
+        {
+          "name": "1. GET Instance Info (Verify X-Served-By Header)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Header X-Served-By is present', function () {",
+                  "    var servedBy = pm.response.headers.get('X-Served-By');",
+                  "    pm.expect(servedBy).to.not.be.undefined;",
+                  "    console.log('Served by instance: ' + servedBy);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/rooms/instance-info"
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 - Bookings & Availability",
+      "item": [
+        {
+          "name": "1. Check Property Availability",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/bookings/availability?propertyId=1&checkIn=2026-12-01&checkOut=2026-12-05&guests=2",
+              "host": ["{{gatewayUrl}}"],
+              "path": ["bookings", "availability"],
+              "query": [
+                { "key": "propertyId", "value": "1" },
+                { "key": "checkIn", "value": "2026-12-01" },
+                { "key": "checkOut", "value": "2026-12-05" },
+                { "key": "guests", "value": "2" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "2. Create Booking (Authenticated)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "pm.test('Booking created 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('Has bookingReference', function () {",
+                  "    pm.expect(jsonData.bookingReference).to.not.be.empty;",
+                  "    pm.environment.set('bookingId', jsonData.id);",
+                  "    pm.environment.set('bookingRef', jsonData.bookingReference);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": 1,\n  \"checkInDate\": \"2026-12-01\",\n  \"checkOutDate\": \"2026-12-05\",\n  \"guests\": 2\n}"
+            },
+            "url": "{{gatewayUrl}}/bookings"
+          }
+        },
+        {
+          "name": "3. Attempt Double Booking (Expect 409 Conflict)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Double booking rejected with 409 Conflict', function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": 1,\n  \"checkInDate\": \"2026-12-03\",\n  \"checkOutDate\": \"2026-12-07\",\n  \"guests\": 2\n}"
+            },
+            "url": "{{gatewayUrl}}/bookings"
+          }
+        },
+        {
+          "name": "4. GET My Bookings",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": "{{gatewayUrl}}/bookings/my"
+          }
+        },
+        {
+          "name": "5. GET Booking by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": "{{gatewayUrl}}/bookings/{{bookingId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 - Cancellation & Modification",
+      "item": [
+        {
+          "name": "1. Modify Booking Dates",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"checkInDate\": \"2026-12-10\",\n  \"checkOutDate\": \"2026-12-14\"\n}"
+            },
+            "url": "{{gatewayUrl}}/bookings/{{bookingId}}/modify-dates"
+          }
+        },
+        {
+          "name": "2. Cancel Booking (> 48h Free Cancellation)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": "{{gatewayUrl}}/bookings/{{bookingId}}/cancel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 - Reports (ADMIN)",
+      "item": [
+        {
+          "name": "1. Occupancy Report",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": {
+              "raw": "{{gatewayUrl}}/bookings/reports/occupancy?propertyId=1&from=2026-12-01&to=2026-12-31",
+              "host": ["{{gatewayUrl}}"],
+              "path": ["bookings", "reports", "occupancy"],
+              "query": [
+                { "key": "propertyId", "value": "1" },
+                { "key": "from", "value": "2026-12-01" },
+                { "key": "to", "value": "2026-12-31" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "2. Revenue Report",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": {
+              "raw": "{{gatewayUrl}}/bookings/reports/revenue?from=2026-12-01&to=2026-12-31",
+              "host": ["{{gatewayUrl}}"],
+              "path": ["bookings", "reports", "revenue"],
+              "query": [
+                { "key": "from", "value": "2026-12-01" },
+                { "key": "to", "value": "2026-12-31" }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

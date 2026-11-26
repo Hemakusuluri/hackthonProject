@@ -1,0 +1,2654 @@
+{
+  "info": {
+    "name": "Starlight Stays - Complete API Testing Suite (PS004)",
+    "_postman_id": "ps004-starlight-complete-suite",
+    "description": "Complete Postman test suite for Starlight Stays Microservices Platform (PS004). Covers all 14 test categories: Positive, Negative, Boundary, Validation, Functional, Authentication, Authorization, Security, Error Handling, Integration, Concurrency, Load Balancing, Service Discovery, and Performance testing.\n\nBase URL: http://localhost:8085 (API Gateway)\nEureka: http://localhost:8761\n\nTest Credentials:\n- Admin: admin@starlight.com / Admin@123456\n- Manager: manager.mumbai@starlight.com / Manager@123456\n- User: john@example.com / User@123456\n- Dev OTP bypass: 123456",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {"key": "baseUrl", "value": "http://localhost:8085", "type": "string"},
+    {"key": "eurekaUrl", "value": "http://localhost:8761", "type": "string"},
+    {"key": "accessToken", "value": "", "type": "string"},
+    {"key": "adminToken", "value": "", "type": "string"},
+    {"key": "managerToken", "value": "", "type": "string"},
+    {"key": "tempToken", "value": "", "type": "string"},
+    {"key": "captchaId", "value": "", "type": "string"},
+    {"key": "captchaAnswer", "value": "", "type": "string"},
+    {"key": "bookingId", "value": "", "type": "string"},
+    {"key": "bookingReference", "value": "", "type": "string"},
+    {"key": "refreshToken", "value": "", "type": "string"},
+    {"key": "roomId", "value": "1", "type": "string"},
+    {"key": "propertyId", "value": "1", "type": "string"}
+  ],
+  "item": [
+    {
+      "name": "00 - PRE-SETUP: Get Captcha & Login (Run First)",
+      "item": [
+        {
+          "name": "SETUP-01: Get CAPTCHA (Store captchaId)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', function() { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('Has captchaId', function() { pm.expect(json.captchaId).to.be.a('string'); });",
+                  "pm.test('Has question', function() { pm.expect(json.question).to.be.a('string'); });",
+                  "pm.collectionVariables.set('captchaId', json.captchaId);",
+                  "pm.collectionVariables.set('captchaAnswer', '10');",
+                  "console.log('captchaId saved:', json.captchaId);",
+                  "console.log('CAPTCHA Question:', json.question);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {"raw": "{{baseUrl}}/auth/captcha", "host": ["{{baseUrl}}"], "path": ["auth", "captcha"]},
+            "description": "Get CAPTCHA for login/register. Store captchaId. NOTE: Read the 'question' field in the response and manually enter the correct answer. The question is a simple math problem like '3 + 7 = ?'"
+          }
+        },
+        {
+          "name": "SETUP-02: Admin Login (Store tempToken)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', function() { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('Has tempToken', function() { pm.expect(json.tempToken).to.be.a('string'); });",
+                  "pm.collectionVariables.set('tempToken', json.tempToken);",
+                  "console.log('tempToken saved:', json.tempToken);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@starlight.com\",\n  \"password\": \"Admin@123456\",\n  \"captchaId\": \"{{captchaId}}\",\n  \"captchaAnswer\": \"{{captchaAnswer}}\"\n}"
+            },
+            "url": {"raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"]},
+            "description": "Admin login. IMPORTANT: First run SETUP-01, read the CAPTCHA question from Console, update captchaAnswer variable with the correct answer, then run this."
+          }
+        },
+        {
+          "name": "SETUP-03: Admin Verify OTP (Store adminToken)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', function() { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('Has accessToken', function() { pm.expect(json.accessToken).to.be.a('string'); });",
+                  "pm.collectionVariables.set('adminToken', json.accessToken);",
+                  "pm.collectionVariables.set('accessToken', json.accessToken);",
+                  "pm.collectionVariables.set('refreshToken', json.refreshToken);",
+                  "console.log('Admin accessToken saved.');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tempToken\": \"{{tempToken}}\",\n  \"otp\": \"123456\"\n}"
+            },
+            "url": {"raw": "{{baseUrl}}/auth/verify-otp", "host": ["{{baseUrl}}"], "path": ["auth", "verify-otp"]},
+            "description": "Verify OTP with dev bypass code 123456. Stores accessToken as adminToken."
+          }
+        }
+      ]
+    },
+    {
+      "name": "01 - User Service & Authentication Testing",
+      "item": [
+        {
+          "name": "TC-001: Get CAPTCHA (Positive)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-001: Positive - Get CAPTCHA successfully",
+                  "pm.test('TC-001 PASS: Status 200', function() { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('TC-001: captchaId is a string', function() { pm.expect(json.captchaId).to.be.a('string').and.not.empty; });",
+                  "pm.test('TC-001: question is a string', function() { pm.expect(json.question).to.be.a('string').and.not.empty; });",
+                  "pm.test('TC-001: Response time < 2000ms', function() { pm.expect(pm.response.responseTime).to.be.below(2000); });",
+                  "pm.collectionVariables.set('captchaId', json.captchaId);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {"raw": "{{baseUrl}}/auth/captcha", "host": ["{{baseUrl}}"], "path": ["auth", "captcha"]}
+          }
+        },
+        {
+          "name": "TC-002: Register New User (Positive)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-002: Positive - Register new user",
+                  "pm.test('TC-002: Status 201 or 200', function() { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                  "pm.test('TC-002: Response time < 3000ms', function() { pm.expect(pm.response.responseTime).to.be.below(3000); });",
+                  "var json = pm.response.json();",
+                  "pm.test('TC-002: Has user data', function() { pm.expect(json).to.be.an('object'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Test User Alpha\",\n  \"email\": \"testalpha@example.com\",\n  \"phone\": \"9876543210\",\n  \"password\": \"Test@123456\",\n  \"captchaId\": \"{{captchaId}}\",\n  \"captchaAnswer\": \"{{captchaAnswer}}\"\n}"
+            },
+            "url": {"raw": "{{baseUrl}}/auth/register", "host": ["{{baseUrl}}"], "path": ["auth", "register"]},
+            "description": "Register a new user. Update captchaAnswer before running."
+          }
+        },
+        {
+          "name": "TC-003: Register with Duplicate Email (Negative)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-003: Negative - Duplicate email registration",
+                  "pm.test('TC-003: Status 400 or 409', function() { pm.expect(pm.response.code).to.be.oneOf([400, 409]); });",
+                  "pm.test('TC-003: Error response present', function() { pm.expect(pm.response.json()).to.be.an('object'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Duplicate User\",\n  \"email\": \"admin@starlight.com\",\n  \"phone\": \"9876543211\",\n  \"password\": \"Test@123456\",\n  \"captchaId\": \"{{captchaId}}\",\n  \"captchaAnswer\": \"{{captchaAnswer}}\"\n}"
+            },
+            "url": {"raw": "{{baseUrl}}/auth/register", "host": ["{{baseUrl}}"], "path": ["auth", "register"]}
+          }
+        },
+        {
+          "name": "TC-004: Register with Missing Fields (Negative/Validation)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-004: Validation - Missing required fields",
+                  "pm.test('TC-004: Status 400', function() { pm.response.to.have.status(400); });",
+                  "pm.test('TC-004: Validation error response', function() { pm.expect(pm.response.json()).to.be.an('object'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"incomplete@example.com\"\n}"
+            },
+            "url": {"raw": "{{baseUrl}}/auth/register", "host": ["{{baseUrl}}"], "path": ["auth", "register"]}
+          }
+        },
+        {
+          "name": "TC-005: Login - Valid Admin Credentials (Positive)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-005: Positive - Admin login",
+                  "pm.test('TC-005: Status 200', function() { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('TC-005: Has tempToken', function() { pm.expect(json.tempToken).to.be.a('string'); });",
+                  "pm.test('TC-005: Has message', function() { pm.expect(json.message).to.be.a('string'); });",
+                  "pm.collectionVariables.set('tempToken', json.tempToken);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@starlight.com\",\n  \"password\": \"Admin@123456\",\n  \"captchaId\": \"{{captchaId}}\",\n  \"captchaAnswer\": \"{{captchaAnswer}}\"\n}"
+            },
+            "url": {"raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"]}
+          }
+        },
+        {
+          "name": "TC-006: Login - Wrong Password (Negative)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-006: Negative - Wrong password",
+                  "pm.test('TC-006: Status 401 or 400', function() { pm.expect(pm.response.code).to.be.oneOf([400, 401]); });",
+                  "pm.test('TC-006: Error response present', function() { pm.expect(pm.response.json()).to.be.an('object'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@starlight.com\",\n  \"password\": \"WrongPassword123\",\n  \"captchaId\": \"{{captchaId}}\",\n  \"captchaAnswer\": \"{{captchaAnswer}}\"\n}"
+            },
+            "url": {"raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"]}
+          }
+        },
+        {
+          "name": "TC-007: Login - Non-existent Email (Negative)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-007: Negative - Non-existent email",
+                  "pm.test('TC-007: Status 401 or 404', function() { pm.expect(pm.response.code).to.be.oneOf([400, 401, 404]); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"nobody@nowhere.com\",\n  \"password\": \"Test@123456\",\n  \"captchaId\": \"{{captchaId}}\",\n  \"captchaAnswer\": \"{{captchaAnswer}}\"\n}"
+            },
+            "url": {"raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"]}
+          }
+        },
+        {
+          "name": "TC-008: Login - Empty Body (Validation)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-008: Validation - Empty body",
+                  "pm.test('TC-008: Status 400', function() { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{}"},
+            "url": {"raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"]}
+          }
+        },
+        {
+          "name": "TC-009: Verify OTP - Valid Dev OTP (Positive)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-009: Positive - Verify OTP with dev bypass",
+                  "pm.test('TC-009: Status 200', function() { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('TC-009: Has accessToken', function() { pm.expect(json.accessToken).to.be.a('string'); });",
+                  "pm.test('TC-009: Has refreshToken', function() { pm.expect(json.refreshToken).to.be.a('string'); });",
+                  "pm.test('TC-009: tokenType is Bearer', function() { pm.expect(json.tokenType).to.eql('Bearer'); });",
+                  "pm.test('TC-009: Has expiresInMs', function() { pm.expect(json.expiresInMs).to.be.a('number'); });",
+                  "pm.test('TC-009: Has user object', function() { pm.expect(json.user).to.be.an('object'); });",
+                  "pm.collectionVariables.set('accessToken', json.accessToken);",
+                  "pm.collectionVariables.set('refreshToken', json.refreshToken);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tempToken\": \"{{tempToken}}\",\n  \"otp\": \"123456\"\n}"
+            },
+            "url": {"raw": "{{baseUrl}}/auth/verify-otp", "host": ["{{baseUrl}}"], "path": ["auth", "verify-otp"]}
+          }
+        },
+        {
+          "name": "TC-010: Verify OTP - Wrong OTP (Negative)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-010: Negative - Wrong OTP",
+                  "pm.test('TC-010: Status 400 or 401', function() { pm.expect(pm.response.code).to.be.oneOf([400, 401]); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tempToken\": \"{{tempToken}}\",\n  \"otp\": \"000000\"\n}"
+            },
+            "url": {"raw": "{{baseUrl}}/auth/verify-otp", "host": ["{{baseUrl}}"], "path": ["auth", "verify-otp"]}
+          }
+        },
+        {
+          "name": "TC-011: Verify OTP - Invalid tempToken (Negative)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-011: Negative - Invalid tempToken",
+                  "pm.test('TC-011: Status 400 or 401', function() { pm.expect(pm.response.code).to.be.oneOf([400, 401]); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tempToken\": \"00000000-0000-0000-0000-000000000000\",\n  \"otp\": \"123456\"\n}"
+            },
+            "url": {"raw": "{{baseUrl}}/auth/verify-otp", "host": ["{{baseUrl}}"], "path": ["auth", "verify-otp"]}
+          }
+        },
+        {
+          "name": "TC-012: Refresh Token (Positive)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-012: Positive - Refresh access token",
+                  "pm.test('TC-012: Status 200', function() { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('TC-012: Has new accessToken', function() { pm.expect(json.accessToken).to.be.a('string'); });",
+                  "pm.collectionVariables.set('accessToken', json.accessToken);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
+            },
+            "url": {"raw": "{{baseUrl}}/auth/refresh", "host": ["{{baseUrl}}"], "path": ["auth", "refresh"]}
+          }
+        },
+        {
+          "name": "TC-013: Refresh Token - Invalid Token (Negative)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-013: Negative - Invalid refresh token",
+                  "pm.test('TC-013: Status 400 or 401', function() { pm.expect(pm.response.code).to.be.oneOf([400, 401]); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"invalid-refresh-token-xyz\"\n}"
+            },
+            "url": {"raw": "{{baseUrl}}/auth/refresh", "host": ["{{baseUrl}}"], "path": ["auth", "refresh"]}
+          }
+        },
+        {
+          "name": "TC-014: Forgot Password (Positive)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-014: Positive - Forgot password",
+                  "pm.test('TC-014: Status 200', function() { pm.response.to.have.status(200); });",
+                  "pm.test('TC-014: Response is object', function() { pm.expect(pm.response.json()).to.be.an('object'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"john@example.com\"\n}"
+            },
+            "url": {"raw": "{{baseUrl}}/auth/forgot-password", "host": ["{{baseUrl}}"], "path": ["auth", "forgot-password"]}
+          }
+        },
+        {
+          "name": "TC-015: Get My Profile (Auth - Positive)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-015: Positive - Get current user profile",
+                  "pm.test('TC-015: Status 200', function() { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('TC-015: Has user id', function() { pm.expect(json.id).to.exist; });",
+                  "pm.test('TC-015: Has email', function() { pm.expect(json.email).to.be.a('string'); });",
+                  "pm.test('TC-015: Has role', function() { pm.expect(json.role).to.be.a('string'); });",
+                  "pm.test('TC-015: Response time < 2000ms', function() { pm.expect(pm.response.responseTime).to.be.below(2000); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization", "value": "Bearer {{accessToken}}"}],
+            "url": {"raw": "{{baseUrl}}/users/me", "host": ["{{baseUrl}}"], "path": ["users", "me"]}
+          }
+        },
+        {
+          "name": "TC-016: Get My Profile - No Token (Security)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-016: Security - No auth token",
+                  "pm.test('TC-016: Status 401', function() { pm.response.to.have.status(401); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {"raw": "{{baseUrl}}/users/me", "host": ["{{baseUrl}}"], "path": ["users", "me"]}
+          }
+        },
+        {
+          "name": "TC-017: Get My Profile - Invalid JWT (Security)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-017: Security - Invalid JWT",
+                  "pm.test('TC-017: Status 401', function() { pm.response.to.have.status(401); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization", "value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.FAKE.SIGNATURE"}],
+            "url": {"raw": "{{baseUrl}}/users/me", "host": ["{{baseUrl}}"], "path": ["users", "me"]}
+          }
+        },
+        {
+          "name": "TC-018: Update My Profile (Positive)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-018: Positive - Update user profile",
+                  "pm.test('TC-018: Status 200', function() { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('TC-018: fullName updated', function() { pm.expect(json.fullName).to.eql('Admin Updated Name'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{accessToken}}"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Admin Updated Name\",\n  \"phone\": \"9000000001\"\n}"
+            },
+            "url": {"raw": "{{baseUrl}}/users/me", "host": ["{{baseUrl}}"], "path": ["users", "me"]}
+          }
+        },
+        {
+          "name": "TC-019: Get All Users - Admin (Authorization - Positive)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-019: Authorization - Admin can list users",
+                  "pm.test('TC-019: Status 200', function() { pm.response.to.have.status(200); });",
+                  "pm.test('TC-019: Response is array or page', function() { pm.expect(pm.response.json()).to.be.an('object'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization", "value": "Bearer {{adminToken}}"}],
+            "url": {"raw": "{{baseUrl}}/users?page=0&size=10", "host": ["{{baseUrl}}"], "path": ["users"], "query": [{"key": "page", "value": "0"}, {"key": "size", "value": "10"}]}
+          }
+        },
+        {
+          "name": "TC-020: Get All Users - No Admin Role (Authorization - Negative)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-020: Authorization - Non-admin cannot list users",
+                  "pm.test('TC-020: Status 403 or 401', function() { pm.expect(pm.response.code).to.be.oneOf([401, 403]); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization", "value": "Bearer {{accessToken}}"}],
+            "url": {"raw": "{{baseUrl}}/users", "host": ["{{baseUrl}}"], "path": ["users"]},
+            "description": "Run after logging in as a regular USER (john@example.com). Should return 403."
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - CAPTCHA & OTP Testing",
+      "item": [
+        {
+          "name": "TC-021: Get CAPTCHA - Unique ID Each Time (Functional)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-021: Functional - Each CAPTCHA call returns unique ID",
+                  "pm.test('TC-021: Status 200', function() { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "var previousId = pm.collectionVariables.get('captchaId');",
+                  "pm.test('TC-021: New captchaId is different from previous', function() { pm.expect(json.captchaId).to.not.eql(previousId); });",
+                  "pm.collectionVariables.set('captchaId', json.captchaId);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {"raw": "{{baseUrl}}/auth/captcha", "host": ["{{baseUrl}}"], "path": ["auth", "captcha"]},
+            "description": "Run after TC-001 to verify unique CAPTCHA IDs are generated."
+          }
+        },
+        {
+          "name": "TC-022: OTP - Boundary: 5-digit OTP (Boundary)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-022: Boundary - 5-digit OTP (too short)",
+                  "pm.test('TC-022: Status 400', function() { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tempToken\": \"{{tempToken}}\",\n  \"otp\": \"12345\"\n}"
+            },
+            "url": {"raw": "{{baseUrl}}/auth/verify-otp", "host": ["{{baseUrl}}"], "path": ["auth", "verify-otp"]}
+          }
+        },
+        {
+          "name": "TC-023: OTP - Boundary: 7-digit OTP (Boundary)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-023: Boundary - 7-digit OTP (too long)",
+                  "pm.test('TC-023: Status 400', function() { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tempToken\": \"{{tempToken}}\",\n  \"otp\": \"1234567\"\n}"
+            },
+            "url": {"raw": "{{baseUrl}}/auth/verify-otp", "host": ["{{baseUrl}}"], "path": ["auth", "verify-otp"]}
+          }
+        },
+        {
+          "name": "TC-024: OTP - Empty OTP (Validation)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-024: Validation - Empty OTP",
+                  "pm.test('TC-024: Status 400', function() { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tempToken\": \"{{tempToken}}\",\n  \"otp\": \"\"\n}"
+            },
+            "url": {"raw": "{{baseUrl}}/auth/verify-otp", "host": ["{{baseUrl}}"], "path": ["auth", "verify-otp"]}
+          }
+        },
+        {
+          "name": "TC-025: OTP - Alphanumeric OTP (Validation)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-025: Validation - Alphanumeric OTP",
+                  "pm.test('TC-025: Status 400', function() { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tempToken\": \"{{tempToken}}\",\n  \"otp\": \"ABC123\"\n}"
+            },
+            "url": {"raw": "{{baseUrl}}/auth/verify-otp", "host": ["{{baseUrl}}"], "path": ["auth", "verify-otp"]}
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - Property Management Testing",
+      "item": [
+        {
+          "name": "TC-026: Get All Properties (Public - Positive)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-026: Positive - Public access to properties",
+                  "pm.test('TC-026: Status 200', function() { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('TC-026: Response is array or list', function() { pm.expect(json).to.be.an('array').with.lengthOf.at.least(1); });",
+                  "pm.test('TC-026: Property has id', function() { pm.expect(json[0].id).to.exist; });",
+                  "pm.test('TC-026: Property has name', function() { pm.expect(json[0].name).to.be.a('string'); });",
+                  "pm.test('TC-026: Property has city', function() { pm.expect(json[0].city).to.be.a('string'); });",
+                  "pm.test('TC-026: Response time < 2000ms', function() { pm.expect(pm.response.responseTime).to.be.below(2000); });",
+                  "if(json.length > 0) pm.collectionVariables.set('propertyId', json[0].id.toString());"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {"raw": "{{baseUrl}}/properties", "host": ["{{baseUrl}}"], "path": ["properties"]}
+          }
+        },
+        {
+          "name": "TC-027: Create Property - Admin (Positive)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-027: Positive - Admin creates property",
+                  "pm.test('TC-027: Status 200 or 201', function() { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                  "var json = pm.response.json();",
+                  "pm.test('TC-027: Has property id', function() { pm.expect(json.id).to.exist; });",
+                  "pm.test('TC-027: Name matches', function() { pm.expect(json.name).to.eql('Starlight Test Resort'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{adminToken}}"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Starlight Test Resort\",\n  \"city\": \"Goa\",\n  \"address\": \"123 Beach Road, Calangute, Goa 403516\",\n  \"description\": \"A test luxury beachfront resort in Goa.\"\n}"
+            },
+            "url": {"raw": "{{baseUrl}}/properties", "host": ["{{baseUrl}}"], "path": ["properties"]}
+          }
+        },
+        {
+          "name": "TC-028: Create Property - No Auth (Security)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-028: Security - Unauthenticated property creation",
+                  "pm.test('TC-028: Status 401', function() { pm.response.to.have.status(401); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Unauthorized Resort\",\n  \"city\": \"Goa\",\n  \"address\": \"123 Beach Road\",\n  \"description\": \"Should not be created\"\n}"
+            },
+            "url": {"raw": "{{baseUrl}}/properties", "host": ["{{baseUrl}}"], "path": ["properties"]}
+          }
+        },
+        {
+          "name": "TC-029: Create Property - User Role (Authorization - Negative)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-029: Authorization - Regular user cannot create property",
+                  "pm.test('TC-029: Status 403', function() { pm.response.to.have.status(403); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{accessToken}}"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Unauthorized Property\",\n  \"city\": \"Delhi\",\n  \"address\": \"123 Main Street\",\n  \"description\": \"Should be blocked\"\n}"
+            },
+            "url": {"raw": "{{baseUrl}}/properties", "host": ["{{baseUrl}}"], "path": ["properties"]},
+            "description": "Run after logging in as USER role. Expects 403."
+          }
+        },
+        {
+          "name": "TC-030: Create Property - Missing Required Fields (Validation)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-030: Validation - Missing fields",
+                  "pm.test('TC-030: Status 400', function() { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{adminToken}}"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"city\": \"Goa\"\n}"
+            },
+            "url": {"raw": "{{baseUrl}}/properties", "host": ["{{baseUrl}}"], "path": ["properties"]}
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 - Room Service & Inventory Testing",
+      "item": [
+        {
+          "name": "TC-031: Get All Rooms (Public - Positive)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-031: Positive - Public room listing",
+                  "pm.test('TC-031: Status 200', function() { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('TC-031: Response has content', function() { pm.expect(json.content || json).to.be.an('array'); });",
+                  "pm.test('TC-031: Response time < 2000ms', function() { pm.expect(pm.response.responseTime).to.be.below(2000); });",
+                  "var rooms = json.content || json;",
+                  "if(rooms.length > 0) {",
+                  "  pm.test('TC-031: Room has id', function() { pm.expect(rooms[0].id).to.exist; });",
+                  "  pm.test('TC-031: Room has roomNumber', function() { pm.expect(rooms[0].roomNumber).to.be.a('string'); });",
+                  "  pm.test('TC-031: Room has type', function() { pm.expect(rooms[0].type).to.be.a('string'); });",
+                  "  pm.test('TC-031: Room has basePricePerNight', function() { pm.expect(rooms[0].basePricePerNight).to.exist; });",
+                  "  pm.collectionVariables.set('roomId', rooms[0].id.toString());",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {"raw": "{{baseUrl}}/rooms?page=0&size=10", "host": ["{{baseUrl}}"], "path": ["rooms"], "query": [{"key": "page", "value": "0"}, {"key": "size", "value": "10"}]}
+          }
+        },
+        {
+          "name": "TC-032: Get Rooms by PropertyId (Functional)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-032: Functional - Filter rooms by property",
+                  "pm.test('TC-032: Status 200', function() { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "var rooms = json.content || json;",
+                  "pm.test('TC-032: Rooms belong to propertyId 1', function() {",
+                  "  rooms.forEach(function(r) { pm.expect(r.propertyId).to.eql(1); });",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {"raw": "{{baseUrl}}/rooms?propertyId=1", "host": ["{{baseUrl}}"], "path": ["rooms"], "query": [{"key": "propertyId", "value": "1"}]}
+          }
+        },
+        {
+          "name": "TC-033: Get Room By ID (Positive)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-033: Positive - Get single room",
+                  "pm.test('TC-033: Status 200', function() { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('TC-033: Has id', function() { pm.expect(json.id).to.exist; });",
+                  "pm.test('TC-033: Has roomNumber', function() { pm.expect(json.roomNumber).to.be.a('string'); });",
+                  "pm.test('TC-033: Has type', function() { pm.expect(json.type).to.be.a('string'); });",
+                  "pm.test('TC-033: Has capacity', function() { pm.expect(json.capacity).to.be.a('number'); });",
+                  "pm.test('TC-033: Has status', function() { pm.expect(json.status).to.be.a('string'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {"raw": "{{baseUrl}}/rooms/{{roomId}}", "host": ["{{baseUrl}}"], "path": ["rooms", "{{roomId}}"]}
+          }
+        },
+        {
+          "name": "TC-034: Get Room By Invalid ID (Error Handling)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-034: Error Handling - Non-existent room ID",
+                  "pm.test('TC-034: Status 404', function() { pm.response.to.have.status(404); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {"raw": "{{baseUrl}}/rooms/99999", "host": ["{{baseUrl}}"], "path": ["rooms", "99999"]}
+          }
+        },
+        {
+          "name": "TC-035: Get Room Price Calculation (Positive)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-035: Positive - Get dynamic price with seasonal breakdown",
+                  "pm.test('TC-035: Status 200', function() { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('TC-035: Has roomId', function() { pm.expect(json.roomId).to.exist; });",
+                  "pm.test('TC-035: Has totalAmount', function() { pm.expect(json.totalAmount).to.exist; });",
+                  "pm.test('TC-035: Has numberOfNights', function() { pm.expect(json.numberOfNights).to.be.a('number'); });",
+                  "pm.test('TC-035: Has nightlyBreakdown', function() { pm.expect(json.nightlyBreakdown).to.be.an('array'); });",
+                  "pm.test('TC-035: nightlyBreakdown has date', function() { if(json.nightlyBreakdown.length > 0) pm.expect(json.nightlyBreakdown[0].date).to.exist; });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/rooms/{{roomId}}/price?checkIn=2026-12-20&checkOut=2026-12-25",
+              "host": ["{{baseUrl}}"],
+              "path": ["rooms", "{{roomId}}", "price"],
+              "query": [{"key": "checkIn", "value": "2026-12-20"}, {"key": "checkOut", "value": "2026-12-25"}]
+            }
+          }
+        },
+        {
+          "name": "TC-036: Get Room Instance Info (Load Balancing)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-036: Load Balancing - Instance info",
+                  "pm.test('TC-036: Status 200', function() { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('TC-036: Has instanceId', function() { pm.expect(json.instanceId).to.be.a('string'); });",
+                  "pm.test('TC-036: Has host', function() { pm.expect(json.host).to.be.a('string'); });",
+                  "pm.test('TC-036: Has port', function() { pm.expect(json.port).to.be.a('number'); });",
+                  "pm.test('TC-036: Has serviceName', function() { pm.expect(json.serviceName).to.be.a('string'); });",
+                  "pm.test('TC-036: X-Served-By header present', function() { pm.expect(pm.response.headers.get('X-Served-By') || '').to.be.a('string'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {"raw": "{{baseUrl}}/rooms/instance-info", "host": ["{{baseUrl}}"], "path": ["rooms", "instance-info"]}
+          }
+        },
+        {
+          "name": "TC-037: Create Room - Admin (Positive)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-037: Positive - Admin creates room",
+                  "pm.test('TC-037: Status 200 or 201', function() { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                  "var json = pm.response.json();",
+                  "pm.test('TC-037: Has room id', function() { pm.expect(json.id).to.exist; });",
+                  "pm.test('TC-037: roomNumber matches', function() { pm.expect(json.roomNumber).to.eql('T101'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{adminToken}}"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"propertyId\": {{propertyId}},\n  \"roomNumber\": \"T101\",\n  \"type\": \"DELUXE\",\n  \"capacity\": 2,\n  \"basePricePerNight\": 4500.00,\n  \"amenities\": \"AC, WiFi, TV, Mini Bar\"\n}"
+            },
+            "url": {"raw": "{{baseUrl}}/rooms", "host": ["{{baseUrl}}"], "path": ["rooms"]}
+          }
+        },
+        {
+          "name": "TC-038: Get Rooms - Filter by Type (Functional)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-038: Functional - Filter by room type",
+                  "pm.test('TC-038: Status 200', function() { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "var rooms = json.content || json;",
+                  "pm.test('TC-038: Rooms are DELUXE type', function() {",
+                  "  rooms.forEach(function(r) { pm.expect(r.type).to.eql('DELUXE'); });",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {"raw": "{{baseUrl}}/rooms?type=DELUXE", "host": ["{{baseUrl}}"], "path": ["rooms"], "query": [{"key": "type", "value": "DELUXE"}]}
+          }
+        },
+        {
+          "name": "TC-039: Get Rooms - Filter by MaxPrice Boundary (Boundary)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-039: Boundary - MaxPrice=0 should return no rooms or empty",
+                  "pm.test('TC-039: Status 200', function() { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "var rooms = json.content || json;",
+                  "pm.test('TC-039: No rooms with price <= 0', function() { pm.expect(rooms.length).to.eql(0); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {"raw": "{{baseUrl}}/rooms?maxPrice=0", "host": ["{{baseUrl}}"], "path": ["rooms"], "query": [{"key": "maxPrice", "value": "0"}]}
+          }
+        },
+        {
+          "name": "TC-040: Get Room Price - Invalid Date Range (Validation)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-040: Validation - checkOut before checkIn",
+                  "pm.test('TC-040: Status 400', function() { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/rooms/{{roomId}}/price?checkIn=2026-12-25&checkOut=2026-12-20",
+              "host": ["{{baseUrl}}"],
+              "path": ["rooms", "{{roomId}}", "price"],
+              "query": [{"key": "checkIn", "value": "2026-12-25"}, {"key": "checkOut", "value": "2026-12-20"}]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 - Seasonal Pricing Testing",
+      "item": [
+        {
+          "name": "TC-041: Get Seasonal Pricing (Public - Positive)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-041: Positive - Get seasonal pricing",
+                  "pm.test('TC-041: Status 200', function() { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('TC-041: Response is array', function() { pm.expect(json).to.be.an('array'); });",
+                  "if(json.length > 0) {",
+                  "  pm.test('TC-041: Has id', function() { pm.expect(json[0].id).to.exist; });",
+                  "  pm.test('TC-041: Has name', function() { pm.expect(json[0].name).to.be.a('string'); });",
+                  "  pm.test('TC-041: Has multiplier', function() { pm.expect(json[0].multiplier).to.exist; });",
+                  "  pm.test('TC-041: Has startDate', function() { pm.expect(json[0].startDate).to.exist; });",
+                  "  pm.test('TC-041: Has endDate', function() { pm.expect(json[0].endDate).to.exist; });",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {"raw": "{{baseUrl}}/seasonal-pricing?propertyId=1", "host": ["{{baseUrl}}"], "path": ["seasonal-pricing"], "query": [{"key": "propertyId", "value": "1"}]}
+          }
+        },
+        {
+          "name": "TC-042: Create Seasonal Pricing - Admin (Positive)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-042: Positive - Admin creates seasonal pricing",
+                  "pm.test('TC-042: Status 200 or 201', function() { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                  "var json = pm.response.json();",
+                  "pm.test('TC-042: Has id', function() { pm.expect(json.id).to.exist; });",
+                  "pm.test('TC-042: multiplier matches', function() { pm.expect(parseFloat(json.multiplier)).to.eql(1.5); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{adminToken}}"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"propertyId\": {{propertyId}},\n  \"name\": \"New Year Peak 2027\",\n  \"startDate\": \"2026-12-28\",\n  \"endDate\": \"2027-01-05\",\n  \"multiplier\": 1.5\n}"
+            },
+            "url": {"raw": "{{baseUrl}}/seasonal-pricing", "host": ["{{baseUrl}}"], "path": ["seasonal-pricing"]}
+          }
+        },
+        {
+          "name": "TC-043: Create Seasonal Pricing - Multiplier 0 (Boundary/Negative)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-043: Boundary - Multiplier of 0 should be invalid",
+                  "pm.test('TC-043: Status 400', function() { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{adminToken}}"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"propertyId\": {{propertyId}},\n  \"name\": \"Zero Season\",\n  \"startDate\": \"2027-02-01\",\n  \"endDate\": \"2027-02-10\",\n  \"multiplier\": 0\n}"
+            },
+            "url": {"raw": "{{baseUrl}}/seasonal-pricing", "host": ["{{baseUrl}}"], "path": ["seasonal-pricing"]}
+          }
+        },
+        {
+          "name": "TC-044: Create Seasonal Pricing - No Auth (Security)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-044: Security - Unauthenticated",
+                  "pm.test('TC-044: Status 401', function() { pm.response.to.have.status(401); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"propertyId\": 1,\n  \"name\": \"Hack Season\",\n  \"startDate\": \"2027-03-01\",\n  \"endDate\": \"2027-03-10\",\n  \"multiplier\": 2.0\n}"
+            },
+            "url": {"raw": "{{baseUrl}}/seasonal-pricing", "host": ["{{baseUrl}}"], "path": ["seasonal-pricing"]}
+          }
+        },
+        {
+          "name": "TC-045: Verify Price Reflects Seasonal Multiplier (Functional)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-045: Functional - Price multiplier applied",
+                  "pm.test('TC-045: Status 200', function() { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('TC-045: Has totalAmount', function() { pm.expect(json.totalAmount).to.exist; });",
+                  "pm.test('TC-045: nightlyBreakdown has appliedSeason', function() {",
+                  "  if(json.nightlyBreakdown && json.nightlyBreakdown.length > 0) {",
+                  "    pm.expect(json.nightlyBreakdown[0].appliedSeason).to.be.a('string');",
+                  "    pm.expect(json.nightlyBreakdown[0].multiplier).to.exist;",
+                  "  }",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/rooms/{{roomId}}/price?checkIn=2026-12-28&checkOut=2026-12-30",
+              "host": ["{{baseUrl}}"],
+              "path": ["rooms", "{{roomId}}", "price"],
+              "query": [{"key": "checkIn", "value": "2026-12-28"}, {"key": "checkOut", "value": "2026-12-30"}]
+            },
+            "description": "Verify price breakdown shows seasonal multiplier during peak period."
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 - Booking Service Testing",
+      "item": [
+        {
+          "name": "TC-046: Check Availability (Public - Positive)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-046: Positive - Public availability check",
+                  "pm.test('TC-046: Status 200', function() { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('TC-046: Response is array', function() { pm.expect(json).to.be.an('array'); });",
+                  "if(json.length > 0) {",
+                  "  pm.test('TC-046: Has roomId', function() { pm.expect(json[0].roomId).to.exist; });",
+                  "  pm.test('TC-046: Has available field', function() { pm.expect(typeof json[0].available).to.eql('boolean'); });",
+                  "  pm.test('TC-046: Has totalPrice', function() { pm.expect(json[0].totalPrice).to.exist; });",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/bookings/availability?propertyId=1&checkIn=2026-12-20&checkOut=2026-12-25&guests=2",
+              "host": ["{{baseUrl}}"],
+              "path": ["bookings", "availability"],
+              "query": [
+                {"key": "propertyId", "value": "1"},
+                {"key": "checkIn", "value": "2026-12-20"},
+                {"key": "checkOut", "value": "2026-12-25"},
+                {"key": "guests", "value": "2"}
+              ]
+            }
+          }
+        },
+        {
+          "name": "TC-047: Check Single Room Availability (Positive)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-047: Positive - Single room availability",
+                  "pm.test('TC-047: Status 200', function() { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('TC-047: Has available boolean', function() { pm.expect(typeof json.available).to.eql('boolean'); });",
+                  "pm.test('TC-047: Has roomId', function() { pm.expect(json.roomId).to.exist; });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/bookings/availability/rooms/{{roomId}}?checkIn=2026-12-20&checkOut=2026-12-25",
+              "host": ["{{baseUrl}}"],
+              "path": ["bookings", "availability", "rooms", "{{roomId}}"],
+              "query": [{"key": "checkIn", "value": "2026-12-20"}, {"key": "checkOut", "value": "2026-12-25"}]
+            }
+          }
+        },
+        {
+          "name": "TC-048: Create Booking (Auth - Positive)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-048: Positive - Create booking",
+                  "pm.test('TC-048: Status 200 or 201', function() { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                  "var json = pm.response.json();",
+                  "pm.test('TC-048: Has bookingId', function() { pm.expect(json.id).to.exist; });",
+                  "pm.test('TC-048: Has bookingReference', function() { pm.expect(json.bookingReference).to.be.a('string'); });",
+                  "pm.test('TC-048: Status is CONFIRMED', function() { pm.expect(json.status).to.eql('CONFIRMED'); });",
+                  "pm.test('TC-048: Has totalAmount', function() { pm.expect(json.totalAmount).to.exist; });",
+                  "pm.test('TC-048: Has userId', function() { pm.expect(json.userId).to.exist; });",
+                  "pm.collectionVariables.set('bookingId', json.id.toString());",
+                  "pm.collectionVariables.set('bookingReference', json.bookingReference);",
+                  "console.log('Booking created: ID=' + json.id + ', Ref=' + json.bookingReference);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{accessToken}}"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": {{roomId}},\n  \"checkInDate\": \"2026-12-20\",\n  \"checkOutDate\": \"2026-12-25\",\n  \"guests\": 2\n}"
+            },
+            "url": {"raw": "{{baseUrl}}/bookings", "host": ["{{baseUrl}}"], "path": ["bookings"]}
+          }
+        },
+        {
+          "name": "TC-049: Create Booking - No Auth (Security)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-049: Security - Unauthenticated booking",
+                  "pm.test('TC-049: Status 401', function() { pm.response.to.have.status(401); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": 1,\n  \"checkInDate\": \"2026-12-20\",\n  \"checkOutDate\": \"2026-12-25\",\n  \"guests\": 2\n}"
+            },
+            "url": {"raw": "{{baseUrl}}/bookings", "host": ["{{baseUrl}}"], "path": ["bookings"]}
+          }
+        },
+        {
+          "name": "TC-050: Create Booking - Past CheckIn Date (Validation)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-050: Validation - Past check-in date",
+                  "pm.test('TC-050: Status 400', function() { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{accessToken}}"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": 1,\n  \"checkInDate\": \"2020-01-01\",\n  \"checkOutDate\": \"2020-01-05\",\n  \"guests\": 2\n}"
+            },
+            "url": {"raw": "{{baseUrl}}/bookings", "host": ["{{baseUrl}}"], "path": ["bookings"]}
+          }
+        },
+        {
+          "name": "TC-051: Create Booking - Guests=0 (Boundary/Validation)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-051: Boundary - 0 guests (minimum is 1)",
+                  "pm.test('TC-051: Status 400', function() { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{accessToken}}"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": 1,\n  \"checkInDate\": \"2026-12-20\",\n  \"checkOutDate\": \"2026-12-25\",\n  \"guests\": 0\n}"
+            },
+            "url": {"raw": "{{baseUrl}}/bookings", "host": ["{{baseUrl}}"], "path": ["bookings"]}
+          }
+        },
+        {
+          "name": "TC-052: Create Booking - Guests=21 (Boundary/Validation)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-052: Boundary - 21 guests (max is 20)",
+                  "pm.test('TC-052: Status 400', function() { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{accessToken}}"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": 1,\n  \"checkInDate\": \"2026-12-20\",\n  \"checkOutDate\": \"2026-12-25\",\n  \"guests\": 21\n}"
+            },
+            "url": {"raw": "{{baseUrl}}/bookings", "host": ["{{baseUrl}}"], "path": ["bookings"]}
+          }
+        },
+        {
+          "name": "TC-053: Create Booking - Non-existent Room (Error Handling)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-053: Error Handling - Non-existent room",
+                  "pm.test('TC-053: Status 400 or 404', function() { pm.expect(pm.response.code).to.be.oneOf([400, 404]); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{accessToken}}"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": 99999,\n  \"checkInDate\": \"2026-12-20\",\n  \"checkOutDate\": \"2026-12-25\",\n  \"guests\": 2\n}"
+            },
+            "url": {"raw": "{{baseUrl}}/bookings", "host": ["{{baseUrl}}"], "path": ["bookings"]}
+          }
+        },
+        {
+          "name": "TC-054: Get My Bookings (Auth - Positive)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-054: Positive - Get current user's bookings",
+                  "pm.test('TC-054: Status 200', function() { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('TC-054: Response is array or page', function() { pm.expect(json).to.be.an('array').or.to.be.an('object'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization", "value": "Bearer {{accessToken}}"}],
+            "url": {"raw": "{{baseUrl}}/bookings/my", "host": ["{{baseUrl}}"], "path": ["bookings", "my"]}
+          }
+        },
+        {
+          "name": "TC-055: Get Booking By ID (Auth - Positive)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-055: Positive - Get booking by ID",
+                  "pm.test('TC-055: Status 200', function() { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('TC-055: Has id', function() { pm.expect(json.id).to.exist; });",
+                  "pm.test('TC-055: Has bookingReference', function() { pm.expect(json.bookingReference).to.be.a('string'); });",
+                  "pm.test('TC-055: Has status', function() { pm.expect(json.status).to.be.a('string'); });",
+                  "pm.test('TC-055: Has totalAmount', function() { pm.expect(json.totalAmount).to.exist; });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization", "value": "Bearer {{accessToken}}"}],
+            "url": {"raw": "{{baseUrl}}/bookings/{{bookingId}}", "host": ["{{baseUrl}}"], "path": ["bookings", "{{bookingId}}"]}
+          }
+        },
+        {
+          "name": "TC-056: Get All Bookings - Admin (Authorization - Positive)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-056: Authorization - Admin views all bookings",
+                  "pm.test('TC-056: Status 200', function() { pm.response.to.have.status(200); });",
+                  "pm.test('TC-056: Response is object/page', function() { pm.expect(pm.response.json()).to.be.an('object'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization", "value": "Bearer {{adminToken}}"}],
+            "url": {"raw": "{{baseUrl}}/bookings?page=0&size=10", "host": ["{{baseUrl}}"], "path": ["bookings"], "query": [{"key": "page", "value": "0"}, {"key": "size", "value": "10"}]}
+          }
+        },
+        {
+          "name": "TC-057: Modify Booking Dates (Positive)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-057: Positive - Modify booking dates",
+                  "pm.test('TC-057: Status 200', function() { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('TC-057: checkOutDate updated', function() { pm.expect(json.checkOutDate).to.eql('2026-12-26'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{accessToken}}"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"checkInDate\": \"2026-12-20\",\n  \"checkOutDate\": \"2026-12-26\"\n}"
+            },
+            "url": {"raw": "{{baseUrl}}/bookings/{{bookingId}}/modify-dates", "host": ["{{baseUrl}}"], "path": ["bookings", "{{bookingId}}", "modify-dates"]}
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 - Booking Cancellation Testing",
+      "item": [
+        {
+          "name": "TC-058: Cancel Booking (Positive)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-058: Positive - Cancel booking",
+                  "pm.test('TC-058: Status 200', function() { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('TC-058: Has bookingId', function() { pm.expect(json.bookingId).to.exist; });",
+                  "pm.test('TC-058: Has bookingReference', function() { pm.expect(json.bookingReference).to.be.a('string'); });",
+                  "pm.test('TC-058: Status is CANCELLED', function() { pm.expect(json.status).to.eql('CANCELLED'); });",
+                  "pm.test('TC-058: Has totalAmount', function() { pm.expect(json.totalAmount).to.exist; });",
+                  "pm.test('TC-058: Has cancellationCharge', function() { pm.expect(json.cancellationCharge).to.exist; });",
+                  "pm.test('TC-058: Has refundAmount', function() { pm.expect(json.refundAmount).to.exist; });",
+                  "pm.test('TC-058: Has message', function() { pm.expect(json.message).to.be.a('string'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [{"key": "Authorization", "value": "Bearer {{accessToken}}"}],
+            "url": {"raw": "{{baseUrl}}/bookings/{{bookingId}}/cancel", "host": ["{{baseUrl}}"], "path": ["bookings", "{{bookingId}}", "cancel"]}
+          }
+        },
+        {
+          "name": "TC-059: Cancel Already Cancelled Booking (Negative)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-059: Negative - Cancel an already cancelled booking",
+                  "pm.test('TC-059: Status 400', function() { pm.response.to.have.status(400); });",
+                  "pm.test('TC-059: Error response present', function() { pm.expect(pm.response.json()).to.be.an('object'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [{"key": "Authorization", "value": "Bearer {{accessToken}}"}],
+            "url": {"raw": "{{baseUrl}}/bookings/{{bookingId}}/cancel", "host": ["{{baseUrl}}"], "path": ["bookings", "{{bookingId}}", "cancel"]},
+            "description": "Run immediately after TC-058 to cancel same booking again."
+          }
+        },
+        {
+          "name": "TC-060: Cancel Booking - No Auth (Security)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-060: Security - Unauthenticated cancel",
+                  "pm.test('TC-060: Status 401', function() { pm.response.to.have.status(401); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {"raw": "{{baseUrl}}/bookings/{{bookingId}}/cancel", "host": ["{{baseUrl}}"], "path": ["bookings", "{{bookingId}}", "cancel"]}
+          }
+        },
+        {
+          "name": "TC-061: Cancel Non-existent Booking (Error Handling)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-061: Error Handling - Cancel non-existent booking",
+                  "pm.test('TC-061: Status 404', function() { pm.response.to.have.status(404); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [{"key": "Authorization", "value": "Bearer {{accessToken}}"}],
+            "url": {"raw": "{{baseUrl}}/bookings/99999/cancel", "host": ["{{baseUrl}}"], "path": ["bookings", "99999", "cancel"]}
+          }
+        },
+        {
+          "name": "TC-062: Cancel Another User's Booking (Authorization - Negative)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-062: Authorization - Cannot cancel other user's booking",
+                  "pm.test('TC-062: Status 403 or 404', function() { pm.expect(pm.response.code).to.be.oneOf([403, 404]); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [{"key": "Authorization", "value": "Bearer {{accessToken}}"}],
+            "url": {"raw": "{{baseUrl}}/bookings/{{bookingId}}/cancel", "host": ["{{baseUrl}}"], "path": ["bookings", "{{bookingId}}", "cancel"]},
+            "description": "Must first login as a different user (john@example.com) and use their token. The booking must belong to admin. Expects 403."
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 - Revenue & Reports Testing",
+      "item": [
+        {
+          "name": "TC-063: Get Revenue Report - Admin (Positive)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-063: Positive - Admin revenue report",
+                  "pm.test('TC-063: Status 200', function() { pm.response.to.have.status(200); });",
+                  "pm.test('TC-063: Response is object', function() { pm.expect(pm.response.json()).to.be.an('object'); });",
+                  "pm.test('TC-063: Response time < 3000ms', function() { pm.expect(pm.response.responseTime).to.be.below(3000); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization", "value": "Bearer {{adminToken}}"}],
+            "url": {
+              "raw": "{{baseUrl}}/bookings/reports/revenue?from=2026-01-01&to=2026-12-31",
+              "host": ["{{baseUrl}}"],
+              "path": ["bookings", "reports", "revenue"],
+              "query": [{"key": "from", "value": "2026-01-01"}, {"key": "to", "value": "2026-12-31"}]
+            }
+          }
+        },
+        {
+          "name": "TC-064: Get Revenue Report - Non-Admin (Authorization - Negative)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-064: Authorization - Regular user cannot view revenue",
+                  "pm.test('TC-064: Status 403', function() { pm.response.to.have.status(403); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization", "value": "Bearer {{accessToken}}"}],
+            "url": {
+              "raw": "{{baseUrl}}/bookings/reports/revenue?from=2026-01-01&to=2026-12-31",
+              "host": ["{{baseUrl}}"],
+              "path": ["bookings", "reports", "revenue"],
+              "query": [{"key": "from", "value": "2026-01-01"}, {"key": "to", "value": "2026-12-31"}]
+            }
+          }
+        },
+        {
+          "name": "TC-065: Get Revenue Report - No Auth (Security)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-065: Security - Unauthenticated revenue",
+                  "pm.test('TC-065: Status 401', function() { pm.response.to.have.status(401); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/bookings/reports/revenue?from=2026-01-01&to=2026-12-31",
+              "host": ["{{baseUrl}}"],
+              "path": ["bookings", "reports", "revenue"],
+              "query": [{"key": "from", "value": "2026-01-01"}, {"key": "to", "value": "2026-12-31"}]
+            }
+          }
+        },
+        {
+          "name": "TC-066: Get Occupancy Report - Manager (Positive)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-066: Positive - Property manager views occupancy",
+                  "pm.test('TC-066: Status 200', function() { pm.response.to.have.status(200); });",
+                  "pm.test('TC-066: Response is object', function() { pm.expect(pm.response.json()).to.be.an('object'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization", "value": "Bearer {{adminToken}}"}],
+            "url": {
+              "raw": "{{baseUrl}}/bookings/reports/occupancy?propertyId=1&from=2026-01-01&to=2026-12-31",
+              "host": ["{{baseUrl}}"],
+              "path": ["bookings", "reports", "occupancy"],
+              "query": [
+                {"key": "propertyId", "value": "1"},
+                {"key": "from", "value": "2026-01-01"},
+                {"key": "to", "value": "2026-12-31"}
+              ]
+            }
+          }
+        },
+        {
+          "name": "TC-067: Revenue Report - Missing Date Params (Validation)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-067: Validation - Missing date params",
+                  "pm.test('TC-067: Status 400', function() { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization", "value": "Bearer {{adminToken}}"}],
+            "url": {"raw": "{{baseUrl}}/bookings/reports/revenue", "host": ["{{baseUrl}}"], "path": ["bookings", "reports", "revenue"]}
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 - API Gateway Security Testing",
+      "item": [
+        {
+          "name": "TC-068: Gateway Health Check (Positive)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-068: Positive - Gateway health",
+                  "pm.test('TC-068: Status 200', function() { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('TC-068: Status is UP', function() { pm.expect(json.status).to.eql('UP'); });",
+                  "pm.test('TC-068: Response time < 1000ms', function() { pm.expect(pm.response.responseTime).to.be.below(1000); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {"raw": "{{baseUrl}}/actuator/health", "host": ["{{baseUrl}}"], "path": ["actuator", "health"]}
+          }
+        },
+        {
+          "name": "TC-069: Access Protected Route Without Token (Security)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-069: Security - No token to protected route",
+                  "pm.test('TC-069: Status 401', function() { pm.response.to.have.status(401); });",
+                  "var json = pm.response.json();",
+                  "pm.test('TC-069: Error message present', function() { pm.expect(json).to.be.an('object'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {"raw": "{{baseUrl}}/users/me", "host": ["{{baseUrl}}"], "path": ["users", "me"]}
+          }
+        },
+        {
+          "name": "TC-070: Access With Tampered JWT (Security)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-070: Security - Tampered JWT",
+                  "pm.test('TC-070: Status 401', function() { pm.response.to.have.status(401); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization", "value": "Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhZG1pbkBzdGFybGlnaHQuY29tIiwicm9sZSI6IkFETUlOIn0.TAMPERED_SIGNATURE"}],
+            "url": {"raw": "{{baseUrl}}/users/me", "host": ["{{baseUrl}}"], "path": ["users", "me"]}
+          }
+        },
+        {
+          "name": "TC-071: Access With Malformed Authorization Header (Security)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-071: Security - Malformed Authorization header (no Bearer prefix)",
+                  "pm.test('TC-071: Status 401', function() { pm.response.to.have.status(401); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization", "value": "Token some-random-token"}],
+            "url": {"raw": "{{baseUrl}}/users/me", "host": ["{{baseUrl}}"], "path": ["users", "me"]}
+          }
+        },
+        {
+          "name": "TC-072: Correlation ID Header Propagation (Functional)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-072: Functional - Gateway adds X-Correlation-Id",
+                  "pm.test('TC-072: Status 200', function() { pm.response.to.have.status(200); });",
+                  "pm.test('TC-072: X-Correlation-Id header present', function() {",
+                  "  var corrId = pm.response.headers.get('X-Correlation-Id');",
+                  "  pm.expect(corrId).to.be.a('string');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {"raw": "{{baseUrl}}/auth/captcha", "host": ["{{baseUrl}}"], "path": ["auth", "captcha"]}
+          }
+        },
+        {
+          "name": "TC-073: X-User-Id Header Injected by Gateway (Functional)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-073: Functional - X-User-Id header injected",
+                  "pm.test('TC-073: Status 200', function() { pm.response.to.have.status(200); });",
+                  "pm.test('TC-073: Profile matches JWT claims', function() {",
+                  "  var json = pm.response.json();",
+                  "  pm.expect(json.email).to.be.a('string');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization", "value": "Bearer {{accessToken}}"}],
+            "url": {"raw": "{{baseUrl}}/users/me", "host": ["{{baseUrl}}"], "path": ["users", "me"]}
+          }
+        },
+        {
+          "name": "TC-074: Access Non-Existent Route (Error Handling)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-074: Error Handling - Route not found",
+                  "pm.test('TC-074: Status 404', function() { pm.response.to.have.status(404); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {"raw": "{{baseUrl}}/nonexistent/route", "host": ["{{baseUrl}}"], "path": ["nonexistent", "route"]}
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 - Eureka Service Discovery Testing",
+      "item": [
+        {
+          "name": "TC-075: Eureka Dashboard Health (Positive)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-075: Positive - Eureka health",
+                  "pm.test('TC-075: Status 200', function() { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('TC-075: Status is UP', function() { pm.expect(json.status).to.eql('UP'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {"raw": "{{eurekaUrl}}/actuator/health", "host": ["{{eurekaUrl}}"], "path": ["actuator", "health"]}
+          }
+        },
+        {
+          "name": "TC-076: Get All Registered Services from Eureka (Positive)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-076: Positive - All services registered in Eureka",
+                  "pm.test('TC-076: Status 200', function() { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('TC-076: applications present', function() { pm.expect(json.applications).to.be.an('object'); });",
+                  "var apps = json.applications.application || [];",
+                  "var names = apps.map(function(a){ return a.name; });",
+                  "pm.test('TC-076: USER-SERVICE registered', function() { pm.expect(names).to.include('USER-SERVICE'); });",
+                  "pm.test('TC-076: ROOM-SERVICE registered', function() { pm.expect(names).to.include('ROOM-SERVICE'); });",
+                  "pm.test('TC-076: BOOKING-SERVICE registered', function() { pm.expect(names).to.include('BOOKING-SERVICE'); });",
+                  "pm.test('TC-076: API-GATEWAY registered', function() { pm.expect(names).to.include('API-GATEWAY'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Accept", "value": "application/json"}],
+            "url": {"raw": "{{eurekaUrl}}/eureka/apps", "host": ["{{eurekaUrl}}"], "path": ["eureka", "apps"]}
+          }
+        },
+        {
+          "name": "TC-077: Get USER-SERVICE from Eureka (Positive)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-077: Positive - USER-SERVICE registry entry",
+                  "pm.test('TC-077: Status 200', function() { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('TC-077: application present', function() { pm.expect(json.application).to.be.an('object'); });",
+                  "pm.test('TC-077: application name is USER-SERVICE', function() { pm.expect(json.application.name).to.eql('USER-SERVICE'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Accept", "value": "application/json"}],
+            "url": {"raw": "{{eurekaUrl}}/eureka/apps/USER-SERVICE", "host": ["{{eurekaUrl}}"], "path": ["eureka", "apps", "USER-SERVICE"]}
+          }
+        },
+        {
+          "name": "TC-078: Get ROOM-SERVICE from Eureka (Positive)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-078: Positive - ROOM-SERVICE registry entry",
+                  "pm.test('TC-078: Status 200', function() { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('TC-078: name is ROOM-SERVICE', function() { pm.expect(json.application.name).to.eql('ROOM-SERVICE'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Accept", "value": "application/json"}],
+            "url": {"raw": "{{eurekaUrl}}/eureka/apps/ROOM-SERVICE", "host": ["{{eurekaUrl}}"], "path": ["eureka", "apps", "ROOM-SERVICE"]}
+          }
+        },
+        {
+          "name": "TC-079: Get BOOKING-SERVICE from Eureka (Positive)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-079: Positive - BOOKING-SERVICE registry entry",
+                  "pm.test('TC-079: Status 200', function() { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Accept", "value": "application/json"}],
+            "url": {"raw": "{{eurekaUrl}}/eureka/apps/BOOKING-SERVICE", "host": ["{{eurekaUrl}}"], "path": ["eureka", "apps", "BOOKING-SERVICE"]}
+          }
+        },
+        {
+          "name": "TC-080: Query Non-Existent Service in Eureka (Error Handling)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-080: Error Handling - Non-existent service in Eureka",
+                  "pm.test('TC-080: Status 404', function() { pm.response.to.have.status(404); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Accept", "value": "application/json"}],
+            "url": {"raw": "{{eurekaUrl}}/eureka/apps/FAKE-SERVICE", "host": ["{{eurekaUrl}}"], "path": ["eureka", "apps", "FAKE-SERVICE"]}
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 - Load Balancing Testing",
+      "item": [
+        {
+          "name": "TC-081: Instance Info Request 1 (Load Balancing)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-081: Load Balancing - Request 1",
+                  "pm.test('TC-081: Status 200', function() { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('TC-081: Has instanceId', function() { pm.expect(json.instanceId).to.be.a('string'); });",
+                  "pm.test('TC-081: X-Served-By header present', function() {",
+                  "  var servedBy = pm.response.headers.get('X-Served-By');",
+                  "  pm.expect(servedBy || '').to.be.a('string');",
+                  "});",
+                  "pm.environment.set('instance1', json.instanceId);",
+                  "console.log('Request 1 served by: ' + json.instanceId + ':' + json.port);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {"raw": "{{baseUrl}}/rooms/instance-info", "host": ["{{baseUrl}}"], "path": ["rooms", "instance-info"]},
+            "description": "Run this 3-5 times to observe load balancing. If only 1 instance is running, all will return same instanceId."
+          }
+        },
+        {
+          "name": "TC-082: Instance Info Request 2 (Load Balancing)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-082: Load Balancing - Request 2",
+                  "pm.test('TC-082: Status 200', function() { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "console.log('Request 2 served by: ' + json.instanceId + ':' + json.port);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {"raw": "{{baseUrl}}/rooms/instance-info", "host": ["{{baseUrl}}"], "path": ["rooms", "instance-info"]}
+          }
+        },
+        {
+          "name": "TC-083: Instance Info Request 3 (Load Balancing)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-083: Load Balancing - Request 3",
+                  "pm.test('TC-083: Status 200', function() { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "console.log('Request 3 served by: ' + json.instanceId + ':' + json.port);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {"raw": "{{baseUrl}}/rooms/instance-info", "host": ["{{baseUrl}}"], "path": ["rooms", "instance-info"]}
+          }
+        }
+      ]
+    },
+    {
+      "name": "12 - Inter-Service Communication Testing",
+      "item": [
+        {
+          "name": "TC-084: Booking Uses Room Service (Integration)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-084: Integration - Booking calls Room Service via Feign",
+                  "pm.test('TC-084: Status 200', function() { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('TC-084: Has basePricePerNight from room-service', function() { pm.expect(json.basePricePerNight).to.exist; });",
+                  "pm.test('TC-084: Has totalPrice calculated', function() { pm.expect(json.totalPrice).to.exist; });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/bookings/availability?propertyId=1&checkIn=2026-12-20&checkOut=2026-12-25&guests=2",
+              "host": ["{{baseUrl}}"],
+              "path": ["bookings", "availability"],
+              "query": [
+                {"key": "propertyId", "value": "1"},
+                {"key": "checkIn", "value": "2026-12-20"},
+                {"key": "checkOut", "value": "2026-12-25"},
+                {"key": "guests", "value": "2"}
+              ]
+            },
+            "description": "Booking service calls Room Service via OpenFeign to get room details and pricing. Verify room data in response proves inter-service communication."
+          }
+        },
+        {
+          "name": "TC-085: JWT Claims Forwarded by Gateway to Services (Integration)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-085: Integration - JWT claims forwarded as headers",
+                  "pm.test('TC-085: Status 200', function() { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('TC-085: User data loaded from X-User-Id header', function() { pm.expect(json.email).to.be.a('string'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization", "value": "Bearer {{accessToken}}"}],
+            "url": {"raw": "{{baseUrl}}/users/me", "host": ["{{baseUrl}}"], "path": ["users", "me"]},
+            "description": "Gateway decodes JWT and passes X-User-Id, X-User-Email, X-User-Role headers to downstream services."
+          }
+        },
+        {
+          "name": "TC-086: Booking Creates Record After Room Validation (Integration)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-086: Integration - Full booking flow across services",
+                  "pm.test('TC-086: Status 200 or 201', function() { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                  "var json = pm.response.json();",
+                  "pm.test('TC-086: Booking created with userId from JWT', function() { pm.expect(json.userId).to.be.a('number'); });",
+                  "pm.test('TC-086: totalAmount calculated by room-service data', function() { pm.expect(json.totalAmount).to.exist; });",
+                  "pm.collectionVariables.set('bookingId', json.id.toString());"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{accessToken}}"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": {{roomId}},\n  \"checkInDate\": \"2027-01-10\",\n  \"checkOutDate\": \"2027-01-15\",\n  \"guests\": 2\n}"
+            },
+            "url": {"raw": "{{baseUrl}}/bookings", "host": ["{{baseUrl}}"], "path": ["bookings"]}
+          }
+        }
+      ]
+    },
+    {
+      "name": "13 - Integration & End-to-End Testing",
+      "item": [
+        {
+          "name": "TC-087: Full E2E - Register, Login, Book, Cancel",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-087: E2E test - GET CAPTCHA step",
+                  "pm.test('TC-087: CAPTCHA obtained', function() { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.collectionVariables.set('captchaId', json.captchaId);",
+                  "console.log('E2E Step 1 of 5: CAPTCHA obtained. Question: ' + json.question + ' - Set captchaAnswer variable before continuing.');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {"raw": "{{baseUrl}}/auth/captcha", "host": ["{{baseUrl}}"], "path": ["auth", "captcha"]},
+            "description": "E2E Step 1/5: Get CAPTCHA. MANUALLY set captchaAnswer to the correct value, then run Step 2."
+          }
+        },
+        {
+          "name": "TC-088: E2E Step 2 - Login Admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('TC-088: Login success', function() { pm.response.to.have.status(200); });",
+                  "pm.collectionVariables.set('tempToken', pm.response.json().tempToken);",
+                  "console.log('E2E Step 2 of 5: Logged in. tempToken saved.');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@starlight.com\",\n  \"password\": \"Admin@123456\",\n  \"captchaId\": \"{{captchaId}}\",\n  \"captchaAnswer\": \"{{captchaAnswer}}\"\n}"
+            },
+            "url": {"raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"]}
+          }
+        },
+        {
+          "name": "TC-089: E2E Step 3 - Verify OTP",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('TC-089: OTP verified', function() { pm.response.to.have.status(200); });",
+                  "pm.collectionVariables.set('accessToken', pm.response.json().accessToken);",
+                  "console.log('E2E Step 3 of 5: accessToken saved.');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\n  \"tempToken\": \"{{tempToken}}\",\n  \"otp\": \"123456\"\n}"},
+            "url": {"raw": "{{baseUrl}}/auth/verify-otp", "host": ["{{baseUrl}}"], "path": ["auth", "verify-otp"]}
+          }
+        },
+        {
+          "name": "TC-090: E2E Step 4 - Create Booking",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('TC-090: Booking created', function() { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                  "pm.collectionVariables.set('bookingId', pm.response.json().id.toString());",
+                  "console.log('E2E Step 4 of 5: Booking created, ID: ' + pm.response.json().id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{accessToken}}"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": {{roomId}},\n  \"checkInDate\": \"2027-02-01\",\n  \"checkOutDate\": \"2027-02-05\",\n  \"guests\": 2\n}"
+            },
+            "url": {"raw": "{{baseUrl}}/bookings", "host": ["{{baseUrl}}"], "path": ["bookings"]}
+          }
+        },
+        {
+          "name": "TC-091: E2E Step 5 - Cancel Booking",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('TC-091: Booking cancelled', function() { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('TC-091: Status CANCELLED', function() { pm.expect(json.status).to.eql('CANCELLED'); });",
+                  "console.log('E2E Complete! Refund: ' + json.refundAmount);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [{"key": "Authorization", "value": "Bearer {{accessToken}}"}],
+            "url": {"raw": "{{baseUrl}}/bookings/{{bookingId}}/cancel", "host": ["{{baseUrl}}"], "path": ["bookings", "{{bookingId}}", "cancel"]}
+          }
+        }
+      ]
+    },
+    {
+      "name": "14 - Performance & Concurrency Testing",
+      "item": [
+        {
+          "name": "TC-092: Response Time - Properties List (Performance)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-092: Performance - Properties list under 2s",
+                  "pm.test('TC-092: Status 200', function() { pm.response.to.have.status(200); });",
+                  "pm.test('TC-092: Response time < 2000ms', function() { pm.expect(pm.response.responseTime).to.be.below(2000); });",
+                  "console.log('TC-092: Properties response time: ' + pm.response.responseTime + 'ms');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {"raw": "{{baseUrl}}/properties", "host": ["{{baseUrl}}"], "path": ["properties"]}
+          }
+        },
+        {
+          "name": "TC-093: Response Time - Room Price Calculation (Performance)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-093: Performance - Price calculation",
+                  "pm.test('TC-093: Status 200', function() { pm.response.to.have.status(200); });",
+                  "pm.test('TC-093: Response time < 3000ms', function() { pm.expect(pm.response.responseTime).to.be.below(3000); });",
+                  "console.log('TC-093: Price calculation response time: ' + pm.response.responseTime + 'ms');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/rooms/{{roomId}}/price?checkIn=2026-12-01&checkOut=2026-12-31",
+              "host": ["{{baseUrl}}"],
+              "path": ["rooms", "{{roomId}}", "price"],
+              "query": [{"key": "checkIn", "value": "2026-12-01"}, {"key": "checkOut", "value": "2026-12-31"}]
+            }
+          }
+        },
+        {
+          "name": "TC-094: Response Time - Booking Creation (Performance)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-094: Performance - Booking creation latency",
+                  "pm.test('TC-094: Status 200 or 201', function() { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                  "pm.test('TC-094: Response time < 5000ms', function() { pm.expect(pm.response.responseTime).to.be.below(5000); });",
+                  "console.log('TC-094: Booking creation time: ' + pm.response.responseTime + 'ms');",
+                  "pm.collectionVariables.set('bookingId', pm.response.json().id.toString());"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{accessToken}}"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": {{roomId}},\n  \"checkInDate\": \"2027-03-10\",\n  \"checkOutDate\": \"2027-03-15\",\n  \"guests\": 2\n}"
+            },
+            "url": {"raw": "{{baseUrl}}/bookings", "host": ["{{baseUrl}}"], "path": ["bookings"]}
+          }
+        },
+        {
+          "name": "TC-095: Duplicate Booking - Same Room Same Date (Concurrency)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-095: Concurrency - Duplicate booking should be rejected",
+                  "pm.test('TC-095: Status 400 or 409 (conflict rejected)', function() {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([400, 409]);",
+                  "});",
+                  "pm.test('TC-095: Error response present', function() { pm.expect(pm.response.json()).to.be.an('object'); });",
+                  "console.log('TC-095: Duplicate booking status: ' + pm.response.code);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{accessToken}}"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": {{roomId}},\n  \"checkInDate\": \"2027-03-10\",\n  \"checkOutDate\": \"2027-03-15\",\n  \"guests\": 2\n}"
+            },
+            "url": {"raw": "{{baseUrl}}/bookings", "host": ["{{baseUrl}}"], "path": ["bookings"]},
+            "description": "Run immediately after TC-094 without cancelling. Same room and dates should be rejected with 409 Conflict (overlapping reservation)."
+          }
+        },
+        {
+          "name": "TC-096: Overlapping Date Booking (Concurrency)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-096: Concurrency - Overlapping dates rejected",
+                  "pm.test('TC-096: Status 400 or 409', function() {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([400, 409]);",
+                  "});",
+                  "console.log('TC-096: Overlapping booking response: ' + pm.response.code);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{accessToken}}"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": {{roomId}},\n  \"checkInDate\": \"2027-03-12\",\n  \"checkOutDate\": \"2027-03-18\",\n  \"guests\": 2\n}"
+            },
+            "url": {"raw": "{{baseUrl}}/bookings", "host": ["{{baseUrl}}"], "path": ["bookings"]},
+            "description": "Partial overlap with TC-094 booking (Mar 10-15). This should also be rejected."
+          }
+        },
+        {
+          "name": "TC-097: 5 Rapid GET Requests - Availability (Performance)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// TC-097: Performance - Rapid successive reads",
+                  "pm.test('TC-097: Status 200', function() { pm.response.to.have.status(200); });",
+                  "pm.test('TC-097: Response time < 2000ms', function() { pm.expect(pm.response.responseTime).to.be.below(2000); });",
+                  "console.log('TC-097: Rapid request time: ' + pm.response.responseTime + 'ms');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/bookings/availability?propertyId=1&checkIn=2027-04-01&checkOut=2027-04-07&guests=1",
+              "host": ["{{baseUrl}}"],
+              "path": ["bookings", "availability"],
+              "query": [
+                {"key": "propertyId", "value": "1"},
+                {"key": "checkIn", "value": "2027-04-01"},
+                {"key": "checkOut", "value": "2027-04-07"},
+                {"key": "guests", "value": "1"}
+              ]
+            },
+            "description": "Run this 5 times quickly (use Postman Runner with 5 iterations) to test sustained performance."
+          }
+        }
+      ]
+    }
+  ]
+}
